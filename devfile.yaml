@@ -1,0 +1,154 @@
+# Copyright (C) 2026 Anupam Sengupta <anupamsg@gmail.com>
+#
+# SPDX-License-Identifier: BSD-3-Clause
+#
+# Devfile for working on RubyTree in OpenShift Dev Spaces.
+#
+# The universal developer image has no Ruby, so scripts/devspaces-tools.sh builds
+# the Ruby pinned in .ruby-version into /projects/.tools once (several minutes);
+# later starts only re-link it. Gems live under /projects so they survive restarts.
+
+schemaVersion: 2.2.2
+metadata:
+  name: rubytree
+  displayName: RubyTree
+  description: Generic tree data structure for Ruby
+  language: Ruby
+
+components:
+  - name: tools
+    container:
+      image: registry.redhat.io/devspaces/udi-rhel9:3.31
+      memoryRequest: 512Mi
+      memoryLimit: 3Gi
+      cpuRequest: 200m
+      cpuLimit: "2"
+      mountSources: true
+      env:
+        - name: GEM_HOME
+          value: /projects/.tools/gems-3.4.0
+        - name: BUNDLE_PATH
+          value: /projects/.bundle
+        - name: MAKE_JOBS
+          value: "2"
+
+commands:
+  - id: install-ruby
+    exec:
+      label: "Install Ruby 3.4.0 and Bundler (once, several minutes)"
+      component: tools
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: bash scripts/devspaces-tools.sh
+
+  - id: bundle-install
+    exec:
+      label: "bundle install"
+      component: tools
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: bash scripts/devspaces-tools.sh && bundle install
+
+  - id: test-all
+    exec:
+      label: "rake test:all"
+      component: tools
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: >-
+        bash scripts/devspaces-tools.sh &&
+        { bundle check >/dev/null || bundle install; } &&
+        bundle exec rake clobber &&
+        bundle exec rake test:all
+      group:
+        kind: test
+        isDefault: true
+
+  - id: test-json-variant
+    exec:
+      label: "rake test:all against a json gem major version (CI matrix)"
+      component: tools
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: >-
+        read -r -p "json gem major version (2 or 3): " json_major &&
+        export BUNDLE_GEMFILE="${PROJECT_SOURCE}/gemfiles/json_${json_major}.gemfile" &&
+        bash scripts/devspaces-tools.sh &&
+        { bundle check >/dev/null || bundle install; } &&
+        bundle exec rake clobber &&
+        bundle exec rake test:all
+      group:
+        kind: test
+
+  - id: coverage
+    exec:
+      label: "rake test:coverage"
+      component: tools
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: >-
+        bash scripts/devspaces-tools.sh &&
+        { bundle check >/dev/null || bundle install; } &&
+        COVERAGE=true bundle exec rake clobber test:coverage
+      group:
+        kind: test
+
+  - id: lint
+    exec:
+      label: "rake lint"
+      component: tools
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: >-
+        bash scripts/devspaces-tools.sh &&
+        { bundle check >/dev/null || bundle install; } &&
+        bundle exec rake lint
+      group:
+        kind: test
+
+  - id: doc-check
+    exec:
+      label: "rake doc:check (markdown lint and links)"
+      component: tools
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: >-
+        bash scripts/devspaces-tools.sh &&
+        { bundle check >/dev/null || bundle install; } &&
+        bundle exec rake doc:check
+      group:
+        kind: test
+
+  - id: security
+    exec:
+      # No semgrep in the workspace: the Rakefile's skip path currently aborts
+      # with LocalJumpError after bundler-audit has run (GitHub issue #136).
+      label: "rake security (bundler-audit; semgrep not installed)"
+      component: tools
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: >-
+        bash scripts/devspaces-tools.sh &&
+        { bundle check >/dev/null || bundle install; } &&
+        bundle exec rake security
+      group:
+        kind: test
+
+  - id: package
+    exec:
+      label: "rake gemspec gem:package"
+      component: tools
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: >-
+        bash scripts/devspaces-tools.sh &&
+        { bundle check >/dev/null || bundle install; } &&
+        bundle exec rake gemspec &&
+        bundle exec rake gem:package
+      group:
+        kind: build
+        isDefault: true
+
+  - id: link-tools
+    exec:
+      label: "Link Ruby into ~/.local/bin"
+      component: tools
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: >-
+        bash scripts/devspaces-tools.sh --link ||
+        echo "WARNING - Ruby 3.4.0 is not installed yet; run the install-ruby command from a terminal"
+
+events:
+  postStart:
+    - link-tools

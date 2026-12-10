@@ -8,6 +8,10 @@ Changes section to scan for breaking or behavioral changes.
 
 ### 3.0.0pre / 2026-10-07
 
+* Add a `devfile.yaml` for OpenShift Dev Spaces, with
+  `scripts/devspaces-tools.sh` to build the Ruby pinned in `.ruby-version`
+  into the workspace volume. Workspace commands run the existing rake tasks.
+
 * Add support for both the json gem 2.x and 3.x while preserving the serialized
   `json_class` format.
 
