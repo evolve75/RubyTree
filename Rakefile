@@ -212,10 +212,12 @@ desc 'Run security checks (bundler-audit, semgrep)'
 task :security do
   sh('bundle', 'exec', 'bundler-audit', 'check', '--update')
 
+  # `return` is not allowed inside a Rake task block: it raises LocalJumpError.
+  # Use `next` so the task simply ends when semgrep is not installed.
   semgrep_available = system('command -v semgrep >/dev/null 2>&1')
   unless semgrep_available
     warn 'WARN: semgrep not found; skipping semgrep security scan.'
-    return
+    next
   end
 
   env = {}
