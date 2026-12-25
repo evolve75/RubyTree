@@ -170,4 +170,20 @@ describe Tree do
 
     it_behaves_like 'any cloned node'
   end
+
+  describe 'marshaling a node that is not the root' do
+    let(:restored) do
+      child = Tree::TreeNode.new('A', 1) << Tree::TreeNode.new('B', 2)
+      child << Tree::TreeNode.new('C', 3)
+      Marshal.load(Marshal.dump(child))
+    end
+
+    it 'makes the node a root' do
+      expect(restored).to be_root
+    end
+
+    it 'restores the nodes below it' do
+      expect(restored.map { |node| [node.name, node.content] }).to eq([['B', 2], ['C', 3]])
+    end
+  end
 end
