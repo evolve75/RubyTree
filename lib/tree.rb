@@ -299,7 +299,8 @@ module Tree
         parent_name = node_hash[:parent]
         content     = Marshal.load(node_hash[:content])
 
-        if parent_name
+        # The parent of the first node isn't in the dump of a subtree.
+        if nodes.key?(parent_name)
           nodes[name] = current_node = self.class.new(name, content)
           nodes[parent_name].add current_node
         else
