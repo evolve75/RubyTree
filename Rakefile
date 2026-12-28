@@ -215,7 +215,7 @@ task :security do
   semgrep_available = system('command -v semgrep >/dev/null 2>&1')
   unless semgrep_available
     warn 'WARN: semgrep not found; skipping semgrep security scan.'
-    return
+    next
   end
 
   env = {}
